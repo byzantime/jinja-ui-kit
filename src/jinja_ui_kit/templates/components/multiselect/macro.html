@@ -1,0 +1,198 @@
+{#
+  Renders a multi-select: the chosen items show as removable chips in a field
+  that opens a list of checkboxes, optionally grouped, with an inline search
+  box to filter them. Each item is a native checkbox named `params.name`, so a
+  form posts the ticked values with no JS glue. Needs the kit's JS (see README
+  "3. Include JS").
+
+  @param {object} params - Configuration object for the multi-select
+  @param {string} params.name - Name attribute for every checkbox
+  @param {string} [params.id] - ID of the field (defaults to name); each
+    checkbox gets the ID `{id}-{item.value}`, the list `{id}-panel`
+  @param {string|object} [params.label] - Label text, or {text, classes}
+  @param {string|object} [params.hint] - Hint text, or {text, html}
+  @param {string|object} [params.errorMessage] - Error text, or {text, html}
+  @param {array} [params.items] - Items for a single, unlabelled group
+  @param {array} [params.groups] - Groups as [{label, items}] (takes precedence over items)
+  @param {string|boolean} [params.filter] - Show an inline search box in the
+    field; a string is its accessible name, `true` names it "Search"
+  @param {string} [params.placeholder] - Placeholder text (default "Choose…")
+  @param {boolean} [params.selectAll] - Add a "Select all" button to each group
+  @param {boolean} [params.disabled] - Disable the whole field
+  @param {string} [params.classes] - Additional CSS classes for the wrapper
+  @param {object} [params.attributes] - Additional HTML attributes for the wrapper
+
+  Item structure:
+  @param {string} item.value - Checkbox value
+  @param {string} item.text - Label text, also shown on the chip
+  @param {string} [item.meta] - Secondary text (e.g. a code), shown on the
+    chip and matched by the search
+  @param {string} [item.hint] - Hint text below the label in the list
+  @param {boolean} [item.checked] - Whether the item is ticked
+  @param {boolean} [item.disabled] - Whether the item is disabled
+  @param {object} [item.attributes] - Additional HTML attributes for the checkbox
+
+  Example:
+  {% from "jinja_ui_kit/components/multiselect/macro.html" import multiselect %}
+
+  {{ multiselect({
+    'name': 'project',
+    'label': 'Projects',
+    'filter': 'Search projects',
+    'placeholder': 'Add project…',
+    'selectAll': true,
+    'groups': [
+      {'label': 'Byzantime', 'items': [
+        {'value': 1, 'text': 'Secretariat', 'meta': 'SEC', 'checked': true},
+        {'value': 2, 'text': 'Docs site', 'meta': 'DOC'}
+      ]},
+      {'label': 'Neo Geo Ltd', 'items': [
+        {'value': 3, 'text': 'Neo Geo', 'meta': 'NEO'}
+      ]}
+    ]
+  }) }}
+#}
+{% macro multiselect(params) %}
+{% from "jinja_ui_kit/macros/attributes.html" import attributes %}
+{% import "jinja_ui_kit/theme.html" as theme %}
+{% from "jinja_ui_kit/components/error-message/macro.html" import errorMessage %}
+{% from "jinja_ui_kit/components/hint/macro.html" import hint %}
+{% from "jinja_ui_kit/components/label/macro.html" import label %}
+
+{%- set id = params.id if params.id else params.name -%}
+{%- set groups = params.groups if params.groups else [{'items': params['items'] or []}] -%}
+{%- set filterLabel = params.filter if params.filter is string else 'Search' -%}
+{%- set ns = namespace(describedBy='', checked=[]) -%}
+{%- for group in groups -%}
+  {%- for item in group['items'] if item.checked -%}
+    {%- set ns.checked = ns.checked + [item] -%}
+  {%- endfor -%}
+{%- endfor -%}
+
+{%- set chipClass = theme.multiselect_chip -%}
+{%- set chipMetaClass = theme.multiselect_chip_meta -%}
+{%- set chipRemoveClass = theme.multiselect_chip_remove -%}
+
+<div class="{{ theme.multiselect_wrapper }}{% if params.classes %} {{ params.classes }}{% endif %}"
+  data-jui-multiselect
+  {%- if params.disabled %} data-jui-multiselect-disabled{% endif %}
+  {{- attributes(params.attributes) }}>
+  {% if params.label %}
+  {{ label({
+    'text': params.label.text if params.label is mapping else params.label,
+    'classes': params.label.classes if params.label is mapping,
+    'attributes': {'id': id ~ '-label'},
+    'for': (id ~ '-search') if params.filter
+  }) | trim }}
+  {% endif %}
+  {% if params.hint %}
+  {% set ns.describedBy = id ~ '-hint' %}
+  {{ hint({
+    'id': id ~ '-hint',
+    'text': params.hint.text if params.hint is mapping else params.hint,
+    'html': params.hint.html if params.hint is mapping
+  }) | trim }}
+  {% endif %}
+  {% if params.errorMessage %}
+  {% set ns.describedBy = (ns.describedBy ~ ' ' ~ id ~ '-error') | trim %}
+  {{ errorMessage({
+    'id': id ~ '-error',
+    'text': params.errorMessage.text if params.errorMessage is mapping else params.errorMessage,
+    'html': params.errorMessage.html if params.errorMessage is mapping,
+    'classes': 'text-sm'
+  }) | trim }}
+  {% endif %}
+
+  {%- set fieldClass = theme.multiselect_field ~ ' ' ~ (theme.multiselect_field_error if params.errorMessage else theme.multiselect_field_border) ~ ((' ' ~ theme.multiselect_field_disabled) if params.disabled else '') -%}
+  <div class="{{ theme.multiselect_popover }}" data-jui-multiselect-popover>
+    <div id="{{ id }}" class="{{ fieldClass }}"
+      {%- if not params.filter %} role="button" tabindex="{{ '-1' if params.disabled else '0' }}" aria-haspopup="true" aria-expanded="false" aria-controls="{{ id }}-panel"
+      {%- if params.label %} aria-labelledby="{{ id }}-label"{% endif %}
+      {%- if ns.describedBy %} aria-describedby="{{ ns.describedBy }}"{% endif %}
+      {%- if params.disabled %} aria-disabled="true"{% endif %}{% endif %}
+      data-jui-multiselect-field>
+      <span class="contents" data-jui-multiselect-chips>
+        {% for item in ns.checked %}
+        <button type="button" class="{{ chipClass }}" aria-label="Remove {{ item.text }}"
+          data-jui-multiselect-remove="{{ id }}-{{ item.value }}"
+          {%- if params.disabled or item.disabled %} disabled{% endif %}>
+          <span class="truncate">{{ item.text }}</span>
+          {% if item.meta %}<span class="{{ chipMetaClass }}">{{ item.meta }}</span>{% endif %}
+          <i class="{{ chipRemoveClass }}" aria-hidden="true"></i>
+        </button>
+        {% endfor %}
+      </span>
+      {% if params.filter %}
+      <input type="text" id="{{ id }}-search" autocomplete="off"
+        class="{{ theme.multiselect_filter }}"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id }}-panel"
+        placeholder="{{ params.placeholder | default('Choose…') }}"
+        aria-label="{{ filterLabel }}"
+        {%- if ns.describedBy %} aria-describedby="{{ ns.describedBy }}"{% endif %}
+        data-jui-multiselect-filter data-jui-dirty-ignore
+        {%- if params.disabled %} disabled{% endif %}>
+      {% else %}
+      <span class="{{ theme.multiselect_placeholder }}" data-jui-multiselect-placeholder>{{ params.placeholder | default('Choose…') }}</span>
+      {% endif %}
+      <i class="{{ theme.multiselect_chevron }}" aria-hidden="true"></i>
+    </div>
+
+    <template data-jui-multiselect-chip>
+      <button type="button" class="{{ chipClass }}">
+        <span class="truncate" data-jui-multiselect-chip-text></span>
+        <span class="{{ chipMetaClass }}" data-jui-multiselect-chip-meta></span>
+        <i class="{{ chipRemoveClass }}" aria-hidden="true"></i>
+      </button>
+    </template>
+
+    <div class="{{ theme.multiselect_panel }}"
+      id="{{ id }}-panel" role="group" hidden
+      {%- if params.label %} aria-labelledby="{{ id }}-label"{% endif %}>
+      {% for group in groups %}
+      <div data-jui-multiselect-group>
+        {% if group.label or params.selectAll %}
+        <div class="{{ theme.multiselect_group_header }}">
+          <span class="{{ theme.multiselect_group_label }}">{{ group.label or '' }}</span>
+          {% if params.selectAll %}
+          <button type="button" class="{{ theme.multiselect_select_all }}"
+            data-jui-multiselect-select-all
+            {%- if group.label %} aria-label="Select all in {{ group.label }}"{% endif %}
+            {%- if params.disabled %} disabled{% endif %}>Select all</button>
+          {% endif %}
+        </div>
+        {% endif %}
+        <ul>
+          {% for item in group['items'] %}
+          {% set itemId = id ~ '-' ~ item.value %}
+          <li data-jui-multiselect-option>
+            <label for="{{ itemId }}" class="{{ theme.multiselect_option }}">
+              <input
+                {{- attributes({
+                  'class': theme.checkbox_base ~ ' ' ~ theme.multiselect_checkbox,
+                  'id': itemId,
+                  'name': params.name,
+                  'type': 'checkbox',
+                  'value': item.value,
+                  'checked': {'value': true if item.checked else false, 'optional': true},
+                  'disabled': {'value': true if (item.disabled or params.disabled) else false, 'optional': true},
+                  'data-jui-multiselect-text': item.text,
+                  'data-jui-multiselect-meta': {'value': item.meta, 'optional': true}
+                }) -}}
+                {{- attributes(item.attributes) }}>
+              <span class="min-w-0">
+                <span class="block">{{ item.text }}{% if item.meta %} <span class="{{ theme.multiselect_option_meta }}">{{ item.meta }}</span>{% endif %}</span>
+                {% if item.hint %}<span class="{{ theme.multiselect_option_hint }}">{{ item.hint }}</span>{% endif %}
+              </span>
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+      {% if params.filter %}
+      <p class="{{ theme.multiselect_empty }}" data-jui-multiselect-empty hidden>No matches</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endmacro %}

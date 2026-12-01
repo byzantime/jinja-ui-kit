@@ -1,5 +1,5 @@
 /*
- * jinja-ui-kit behaviour for the modal, button and combobox macros.
+ * jinja-ui-kit behaviour for the modal, button, combobox and multiselect macros.
  *
  * Every listener is delegated from `document`, so markup swapped in later
  * (htmx, innerHTML, ...) needs no per-element processing. Safe to include
@@ -573,4 +573,351 @@
     const root = comboboxOfInput(e.target);
     if (root && isExpanded(root)) closeCombobox(root);
   });
+
+  // ---------------------------------------------------------- Multiselect
+
+  const MULTISELECT = "[data-jui-multiselect]";
+  const OPTION_BOX = "[data-jui-multiselect-option] input[type=checkbox]";
+  const SEARCH = "[data-jui-multiselect-filter]";
+
+  // The entry being focused by script, whose `focusin` must not reopen the
+  // list (e.g. Escape closes the list and hands focus back to the search).
+  let quietFocus = null;
+
+  function multiselectOf(el) {
+    return closestMatch(el, MULTISELECT);
+  }
+
+  function popoverOf(root) {
+    return root.querySelector("[data-jui-multiselect-popover]");
+  }
+
+  function fieldOf(root) {
+    return root.querySelector("[data-jui-multiselect-field]");
+  }
+
+  function searchOf(root) {
+    return root.querySelector(SEARCH);
+  }
+
+  function panelOf(root) {
+    return root.querySelector(`#${CSS.escape(fieldOf(root).id)}-panel`);
+  }
+
+  // The search box, or the field itself when there is no search.
+  function entryOf(root) {
+    return searchOf(root) || fieldOf(root);
+  }
+
+  function isMultiselectDisabled(root) {
+    return "juiMultiselectDisabled" in root.dataset;
+  }
+
+  function isListOpen(root) {
+    return "open" in popoverOf(root).dataset;
+  }
+
+  function setExpanded(root, expanded) {
+    entryOf(root).setAttribute("aria-expanded", String(expanded));
+    panelOf(root).hidden = !expanded;
+    popoverOf(root).toggleAttribute("data-open", expanded);
+  }
+
+  function openList(root) {
+    if (!isListOpen(root) && !isMultiselectDisabled(root)) {
+      setExpanded(root, true);
+    }
+  }
+
+  function closeList(root, restoreFocus) {
+    if (isListOpen(root)) setExpanded(root, false);
+    if (restoreFocus) focusEntry(root);
+  }
+
+  function focusEntry(root) {
+    const entry = entryOf(root);
+    quietFocus = entry;
+    entry.focus();
+    quietFocus = null;
+  }
+
+  function optionBoxes(scope) {
+    return [...scope.querySelectorAll(OPTION_BOX)];
+  }
+
+  // The enabled boxes the current search leaves showing, in list order.
+  function visibleBoxes(root) {
+    return optionBoxes(root).filter(
+      (box) => !box.disabled && !box.closest("[hidden]"),
+    );
+  }
+
+  function emitChange(box) {
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function chipFor(root, box) {
+    const chip = root
+      .querySelector("template[data-jui-multiselect-chip]")
+      .content.firstElementChild.cloneNode(true);
+    const { juiMultiselectText: text, juiMultiselectMeta: meta } = box.dataset;
+    chip.querySelector("[data-jui-multiselect-chip-text]").textContent = text;
+    const metaSlot = chip.querySelector("[data-jui-multiselect-chip-meta]");
+    if (meta) metaSlot.textContent = meta;
+    else metaSlot.remove();
+    chip.dataset.juiMultiselectRemove = box.id;
+    chip.setAttribute("aria-label", `Remove ${text}`);
+    chip.disabled = box.disabled;
+    return chip;
+  }
+
+  function renderChips(root) {
+    const chips = root.querySelector("[data-jui-multiselect-chips]");
+    const checked = optionBoxes(root).filter((box) => box.checked);
+    chips.replaceChildren(...checked.map((box) => chipFor(root, box)));
+  }
+
+  // Hide the options whose text and meta don't contain `query`, the groups
+  // left empty, and show "No matches" if nothing is left.
+  function applyFilter(root, query) {
+    const needle = query.trim().toLowerCase();
+    let anyVisible = false;
+    for (const group of root.querySelectorAll("[data-jui-multiselect-group]")) {
+      let groupVisible = false;
+      for (const option of group.querySelectorAll(
+        "[data-jui-multiselect-option]",
+      )) {
+        const { dataset } = option.querySelector("input[type=checkbox]");
+        const haystack = `${dataset.juiMultiselectText} ${dataset.juiMultiselectMeta || ""}`;
+        const match = !needle || haystack.toLowerCase().includes(needle);
+        option.hidden = !match;
+        groupVisible ||= match;
+      }
+      group.hidden = !groupVisible;
+      anyVisible ||= groupVisible;
+    }
+    const empty = root.querySelector("[data-jui-multiselect-empty]");
+    if (empty) empty.hidden = anyVisible;
+  }
+
+  function resetSearch(root) {
+    const search = searchOf(root);
+    if (!search || search.value === "") return;
+    search.value = "";
+    applyFilter(root, "");
+  }
+
+  // Tick the shown, enabled boxes of the button's group, firing one
+  // `change` (on the last box ticked) for the lot.
+  function selectAll(button) {
+    const group = button.closest("[data-jui-multiselect-group]");
+    let last = null;
+    for (const option of group.querySelectorAll(
+      "[data-jui-multiselect-option]",
+    )) {
+      const box = option.querySelector("input[type=checkbox]");
+      if (!option.hidden && !box.disabled && !box.checked) {
+        box.checked = true;
+        last = box;
+      }
+    }
+    if (last) emitChange(last);
+  }
+
+  function removeChip(chip) {
+    const box = document.querySelector(
+      `#${CSS.escape(chip.dataset.juiMultiselectRemove)}`,
+    );
+    if (!box || box.disabled) return;
+    box.checked = false;
+    emitChange(box);
+  }
+
+  // Step focus through the shown boxes; stepping up from the first returns
+  // to the entry.
+  function moveFocus(root, from, step) {
+    const shown = visibleBoxes(root);
+    const next = shown.indexOf(from) + step;
+    if (next < 0) focusEntry(root);
+    else if (next < shown.length) shown[next].focus();
+  }
+
+  function tickOnlyMatch(root) {
+    const shown = visibleBoxes(root);
+    if (shown.length !== 1 || shown[0].checked) return;
+    shown[0].checked = true;
+    emitChange(shown[0]);
+  }
+
+  function untickLast(root) {
+    const last = optionBoxes(root).findLast(
+      (box) => box.checked && !box.disabled,
+    );
+    if (!last) return;
+    last.checked = false;
+    emitChange(last);
+  }
+
+  function openToFirst(root) {
+    openList(root);
+    const [first] = visibleBoxes(root);
+    if (first) first.focus();
+  }
+
+  function onSearchKey(root, e) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      openToFirst(root);
+    } else if (e.key === "Enter") {
+      // Never submits the enclosing form.
+      e.preventDefault();
+      if (isListOpen(root)) tickOnlyMatch(root);
+    } else if (e.key === "Tab") {
+      closeList(root, false);
+    } else if (e.key === "Backspace" && e.target.value === "") {
+      untickLast(root);
+    }
+  }
+
+  function onFieldKey(root, e) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      openToFirst(root);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (isListOpen(root)) closeList(root, false);
+      else openList(root);
+    }
+  }
+
+  function onBoxKey(root, e) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      moveFocus(root, e.target, e.key === "ArrowDown" ? 1 : -1);
+    }
+  }
+
+  // Escape clears the search and closes the list; only when there is
+  // neither to undo does it reach an enclosing modal.
+  function onMultiselectEscape(root, e) {
+    const search = searchOf(root);
+    if (!isListOpen(root) && !(search && search.value)) return;
+    e.stopPropagation();
+    resetSearch(root);
+    closeList(root, true);
+  }
+
+  function onFieldClick(root, e) {
+    const search = searchOf(root);
+    if (search) {
+      openList(root);
+      if (e.target !== search) focusEntry(root);
+    } else if (isListOpen(root)) {
+      closeList(root, false);
+    } else {
+      openList(root);
+    }
+  }
+
+  document.addEventListener("change", (e) => {
+    const root = multiselectOf(e.target);
+    if (!root || !e.target.matches(OPTION_BOX)) return;
+    renderChips(root);
+    if (e.target.checked && searchOf(root)) {
+      resetSearch(root);
+      openList(root);
+      focusEntry(root);
+    }
+  });
+
+  // The search box's own `change` is not a form edit: stop it before it
+  // reaches the form or anything listening for changes.
+  document.addEventListener(
+    "change",
+    (e) => {
+      if (closestMatch(e.target, `${MULTISELECT} ${SEARCH}`)) {
+        e.stopPropagation();
+      }
+    },
+    true,
+  );
+
+  document.addEventListener("input", (e) => {
+    const root = multiselectOf(e.target);
+    if (root && e.target.matches(SEARCH)) {
+      openList(root);
+      applyFilter(root, e.target.value);
+    }
+  });
+
+  // Capture phase: a modal's content panel stops clicks bubbling past it,
+  // so a bubble-phase closer would never see a click elsewhere in a modal.
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      for (const popover of document.querySelectorAll(
+        `${MULTISELECT} [data-jui-multiselect-popover][data-open]`,
+      )) {
+        const root = multiselectOf(popover);
+        if (!root.contains(e.target)) closeList(root, false);
+      }
+    },
+    true,
+  );
+
+  document.addEventListener("focusin", (e) => {
+    const root = multiselectOf(e.target);
+    if (root && e.target !== quietFocus && e.target.matches(SEARCH)) {
+      openList(root);
+    }
+  });
+
+  document.addEventListener("focusout", (e) => {
+    const root = multiselectOf(e.target);
+    if (
+      root &&
+      e.relatedTarget instanceof Element &&
+      !root.contains(e.relatedTarget)
+    ) {
+      closeList(root, false);
+    }
+  });
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      const root = multiselectOf(e.target);
+      if (!root) return;
+      const chip = e.target.closest("[data-jui-multiselect-remove]");
+      const all = e.target.closest("[data-jui-multiselect-select-all]");
+      if (chip) {
+        e.preventDefault();
+        removeChip(chip);
+        focusEntry(root);
+      } else if (all) {
+        selectAll(all);
+      } else if (
+        e.target.closest("[data-jui-multiselect-field]") &&
+        !isMultiselectDisabled(root)
+      ) {
+        onFieldClick(root, e);
+      }
+    },
+    true,
+  );
+
+  // Capture phase, so Escape is stopped before the modal's own listener.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      const root = multiselectOf(e.target);
+      if (!root) return;
+      if (e.key === "Escape") onMultiselectEscape(root, e);
+      else if (e.target.matches(SEARCH)) onSearchKey(root, e);
+      else if (e.target.matches("[data-jui-multiselect-field]")) {
+        onFieldKey(root, e);
+      } else if (e.target.matches(OPTION_BOX)) onBoxKey(root, e);
+    },
+    true,
+  );
 })();
