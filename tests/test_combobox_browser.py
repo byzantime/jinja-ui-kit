@@ -208,3 +208,22 @@ def test_dirty_guard_sees_a_new_choice_but_not_a_reverted_one(render_page):
     close_modal(page)
     assert len(page.dialogs) == 1
     assert not modal_is_open(page)
+
+
+def test_open_list_is_not_clipped_by_the_modal_body(render_page):
+    page = open_in_modal(render_page)
+
+    box(page).click()
+
+    # The modal body scrolls, so an `absolute` list would be cut off at its
+    # edge and scrolling to the chosen option would hide the text box.
+    assert box(page).is_visible()
+    london = page.get_by_role("option", name="London")
+    hit = page.evaluate(
+        """(el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + 5, r.y + r.height / 2));
+        }""",
+        london.element_handle(),
+    )
+    assert hit

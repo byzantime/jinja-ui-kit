@@ -36,6 +36,9 @@
 
   Behaviour:
   - Focus or typing opens the list; focus selects the text so typing replaces it.
+  - The open list is `position: fixed` under the text box (above it when
+    there is more room there), so a scrolling container such as a modal
+    body doesn't clip it; it follows the text box on scroll and resize.
   - An option stays shown only when every typed word appears in its text or
     meta, ignoring case; "No matches" shows when none are left.
   - Up and Down move the highlight (aria-activedescendant on the text box).

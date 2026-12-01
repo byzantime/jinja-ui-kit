@@ -374,6 +374,34 @@
     root.toggleAttribute("data-open", expanded);
   }
 
+  // Gap in px between the text box and its list, and the viewport edge.
+  const PANEL_GAP = 4;
+
+  // The list is `position: fixed`, so a scrolling ancestor (a modal body)
+  // can't clip it. It sits under the text box, or above it when there is
+  // more room there, and shrinks to fit the viewport.
+  function placePanel(root) {
+    const panel = comboPanel(root);
+    const box = comboInput(root).getBoundingClientRect();
+    const below = globalThis.innerHeight - box.bottom - 2 * PANEL_GAP;
+    const above = box.top - 2 * PANEL_GAP;
+    panel.style.maxHeight = "";
+    const up = panel.offsetHeight > below && above > below;
+    const room = Math.max(up ? above : below, 0);
+    if (panel.offsetHeight > room) panel.style.maxHeight = `${room}px`;
+    panel.style.left = `${box.left}px`;
+    panel.style.width = `${box.width}px`;
+    panel.style.top = up
+      ? `${box.top - PANEL_GAP - panel.offsetHeight}px`
+      : `${box.bottom + PANEL_GAP}px`;
+  }
+
+  function placeOpenPanels() {
+    for (const root of document.querySelectorAll(`${COMBOBOX}[data-open]`)) {
+      placePanel(root);
+    }
+  }
+
   // Shows only the options whose label holds every typed word.
   function applyFilter(root, query) {
     const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
@@ -393,6 +421,7 @@
     if (options.length > 0) recordBaseline(optionRadio(options[0]));
     applyFilter(root, "");
     setExpanded(root, true);
+    placePanel(root);
     setActive(root, chosenOption(root) || shownOptions(root)[0]);
   }
 
@@ -466,6 +495,7 @@
     if (!root) return;
     openCombobox(root);
     applyFilter(root, e.target.value);
+    placePanel(root);
     setActive(root, shownOptions(root)[0]);
   });
 
@@ -525,6 +555,19 @@
     },
     true,
   );
+
+  // Capture phase, as `scroll` doesn't bubble: an open list follows its
+  // text box when the page or a scrolling ancestor moves.
+  document.addEventListener(
+    "scroll",
+    (e) => {
+      if (!closestMatch(e.target, "[data-jui-combobox-panel]")) {
+        placeOpenPanels();
+      }
+    },
+    true,
+  );
+  globalThis.addEventListener("resize", placeOpenPanels);
 
   document.addEventListener("focusout", (e) => {
     const root = comboboxOfInput(e.target);
