@@ -62,6 +62,7 @@
 {%- set id = params.id if params.id else params.name -%}
 {%- set groups = params.groups if params.groups else [{'items': params['items'] or []}] -%}
 {%- set filterLabel = params.filter if params.filter is string else 'Search' -%}
+{%- set placeholder = params.placeholder | default('Choose…') -%}
 {%- set ns = namespace(describedBy='', checked=[]) -%}
 {%- for group in groups -%}
   {%- for item in group['items'] if item.checked -%}
@@ -126,13 +127,13 @@
       <input type="text" id="{{ id }}-search" autocomplete="off"
         class="{{ theme.multiselect_filter }}"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id }}-panel"
-        placeholder="{{ params.placeholder | default('Choose…') }}"
+        placeholder="{{ placeholder }}"
         aria-label="{{ filterLabel }}"
         {%- if ns.describedBy %} aria-describedby="{{ ns.describedBy }}"{% endif %}
         data-jui-multiselect-filter data-jui-dirty-ignore
         {%- if params.disabled %} disabled{% endif %}>
       {% else %}
-      <span class="{{ theme.multiselect_placeholder }}" data-jui-multiselect-placeholder>{{ params.placeholder | default('Choose…') }}</span>
+      <span class="{{ theme.multiselect_placeholder }}" data-jui-multiselect-placeholder>{{ placeholder }}</span>
       {% endif %}
       <i class="{{ theme.multiselect_chevron }}" aria-hidden="true"></i>
     </div>
