@@ -4,6 +4,9 @@
 
 - New **combobox** component (`components/combobox/macro.html`): a searchable single-choice picker for long lists. Options carry `text` and an optional `meta`; typing filters on both, and the closed text box shows the chosen "text · meta". It posts a normal form value through a hidden radio, needs the kit's JS, and works when swapped in by htmx and inside a modal. See "Combobox" in the README.
 - If you shadow `theme.html`, copy in the new `combobox_*` keys (`combobox_input`, `combobox_input_border_neutral`, `combobox_input_border_error`, `combobox_popover`, `combobox_chevron`, `combobox_panel`, `combobox_option`, `combobox_option_text`, `combobox_option_meta`, `combobox_empty`); a missing key renders as no classes.
+- New **multiselect** component (`components/multiselect/macro.html`): chosen items as removable chips in a field that opens a list of checkboxes, optionally grouped, with an optional inline search box (`filter`), per-group "Select all", "No matches", and keyboard support. It posts plain checkbox values and works inside a modal (clicking elsewhere in the modal closes the list; Escape closes the list before the modal). Its behaviour is in the kit's JS, so include `jinja-ui-kit.js` on pages that use it. See "Multiselect" in the README.
+- If you shadow `theme.html`, also copy in the new `multiselect_*` keys, or the multiselect renders unstyled.
+- Rebuilt `jinja-ui-kit.min.css` with the combobox and multiselect classes.
 
 ## 0.4.0
 
