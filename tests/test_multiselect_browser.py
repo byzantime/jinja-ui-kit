@@ -327,3 +327,35 @@ def test_disabled_field_does_not_open(open_page):
     page.locator("#project").click(force=True)
 
     expect(panel(page)).to_be_hidden()
+
+
+def close_modal(page):
+    page.evaluate(
+        "document.getElementById('m')"
+        ".dispatchEvent(new CustomEvent('closeModal', {bubbles: true}))"
+    )
+
+
+def test_select_all_marks_boxes_without_their_own_change_dirty(open_page):
+    page = open_page(modal={"enableDirtyGuard": True})
+    search(page).click()
+    page.get_by_role("button", name="Select all in Neo Geo Ltd").click()
+    box(page, 5).click()
+    box(page, 5).click()
+
+    close_modal(page)
+
+    assert page.dialogs == ["Discard unsaved changes?"]
+    assert modal_open(page)
+
+
+def test_a_box_ticked_by_enter_then_reticked_by_hand_stays_dirty(open_page):
+    page = open_page(modal={"enableDirtyGuard": True})
+    search(page).fill("infra")
+    page.keyboard.press("Enter")
+    box(page, 5).click()
+    box(page, 5).click()
+
+    close_modal(page)
+
+    assert page.dialogs == ["Discard unsaved changes?"]

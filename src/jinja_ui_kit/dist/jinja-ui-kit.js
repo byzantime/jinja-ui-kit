@@ -235,11 +235,15 @@
   document.addEventListener("focusin", onApproach, true);
   document.addEventListener("pointerdown", onApproach, true);
 
+  function markEdited(el) {
+    const modal = trackingModal(el);
+    if (modal) guardState(modal).edited.add(el);
+  }
+
   // Bubble phase, so a control that stops its input/change from
   // propagating (e.g. an auto-saving one) never marks the modal dirty.
   function onEdit(e) {
-    const modal = trackingModal(e.target);
-    if (modal) guardState(modal).edited.add(e.target);
+    markEdited(e.target);
   }
   document.addEventListener("input", onEdit);
   document.addEventListener("change", onEdit);
@@ -656,6 +660,13 @@
     box.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  // Tick or untick `box` by script, snapshotting it first as a press would,
+  // so a guarded modal compares it against its value before.
+  function setChecked(box, checked) {
+    recordBaseline(box);
+    box.checked = checked;
+  }
+
   function chipFor(root, box) {
     const chip = root
       .querySelector("template[data-jui-multiselect-chip]")
@@ -708,7 +719,8 @@
   }
 
   // Tick the shown, enabled boxes of the button's group, firing one
-  // `change` (on the last box ticked) for the lot.
+  // `change` (on the last box ticked) for the lot. The others fire none, so
+  // they are marked edited for a guarded modal directly.
   function selectAll(button) {
     const group = button.closest("[data-jui-multiselect-group]");
     let last = null;
@@ -717,7 +729,8 @@
     )) {
       const box = option.querySelector("input[type=checkbox]");
       if (!option.hidden && !box.disabled && !box.checked) {
-        box.checked = true;
+        setChecked(box, true);
+        if (last) markEdited(last);
         last = box;
       }
     }
@@ -729,7 +742,7 @@
       `#${CSS.escape(chip.dataset.juiMultiselectRemove)}`,
     );
     if (!box || box.disabled) return;
-    box.checked = false;
+    setChecked(box, false);
     emitChange(box);
   }
 
@@ -745,7 +758,7 @@
   function tickOnlyMatch(root) {
     const shown = visibleBoxes(root);
     if (shown.length !== 1 || shown[0].checked) return;
-    shown[0].checked = true;
+    setChecked(shown[0], true);
     emitChange(shown[0]);
   }
 
@@ -754,7 +767,7 @@
       (box) => box.checked && !box.disabled,
     );
     if (!last) return;
-    last.checked = false;
+    setChecked(last, false);
     emitChange(last);
   }
 
