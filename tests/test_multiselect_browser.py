@@ -257,14 +257,11 @@ def test_form_posts_the_ticked_values(page):
     assert values == ["1", "2", "5"]
 
 
-def test_typing_a_query_then_clearing_it_does_not_mark_a_guarded_modal_dirty(
-    open_page,
-):
+def test_a_search_query_does_not_mark_a_guarded_modal_dirty(open_page):
     page = open_page(modal={"enableDirtyGuard": True})
     search(page).fill("neo")
-    search(page).fill("")
-
     page.locator("#other").click()
+
     page.evaluate(
         "document.getElementById('m')"
         ".dispatchEvent(new CustomEvent('closeModal', {bubbles: true}))"
