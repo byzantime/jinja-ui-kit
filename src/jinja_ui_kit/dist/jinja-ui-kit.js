@@ -621,7 +621,7 @@
     return "open" in popoverOf(root).dataset;
   }
 
-  function setExpanded(root, expanded) {
+  function setListExpanded(root, expanded) {
     entryOf(root).setAttribute("aria-expanded", String(expanded));
     panelOf(root).hidden = !expanded;
     popoverOf(root).toggleAttribute("data-open", expanded);
@@ -629,12 +629,12 @@
 
   function openList(root) {
     if (!isListOpen(root) && !isMultiselectDisabled(root)) {
-      setExpanded(root, true);
+      setListExpanded(root, true);
     }
   }
 
   function closeList(root, restoreFocus) {
-    if (isListOpen(root)) setExpanded(root, false);
+    if (isListOpen(root)) setListExpanded(root, false);
     if (restoreFocus) focusEntry(root);
   }
 
@@ -690,7 +690,7 @@
 
   // Hide the options whose text and meta don't contain `query`, the groups
   // left empty, and show "No matches" if nothing is left.
-  function applyFilter(root, query) {
+  function filterOptions(root, query) {
     const needle = query.trim().toLowerCase();
     let anyVisible = false;
     for (const group of root.querySelectorAll("[data-jui-multiselect-group]")) {
@@ -715,7 +715,7 @@
     const search = searchOf(root);
     if (!search || search.value === "") return;
     search.value = "";
-    applyFilter(root, "");
+    filterOptions(root, "");
   }
 
   // Tick the shown, enabled boxes of the button's group, firing one
@@ -859,7 +859,7 @@
     const root = multiselectOf(e.target);
     if (root && e.target.matches(SEARCH)) {
       openList(root);
-      applyFilter(root, e.target.value);
+      filterOptions(root, e.target.value);
     }
   });
 
