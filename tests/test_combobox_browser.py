@@ -215,8 +215,6 @@ def test_open_list_is_not_clipped_by_the_modal_body(render_page):
 
     box(page).click()
 
-    # The modal body scrolls, so an `absolute` list would be cut off at its
-    # edge and scrolling to the chosen option would hide the text box.
     assert box(page).is_visible()
     london = page.get_by_role("option", name="London")
     hit = page.evaluate(
