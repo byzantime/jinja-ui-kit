@@ -57,6 +57,9 @@ class ThemeOverrideTests(unittest.TestCase):
 {% set select_base = "select-custom" %}
 {% set select_border_neutral = "select-border-neutral-custom" %}
 {% set select_border_error = "select-border-error-custom" %}
+{% set combobox_input = "combobox-input-custom" %}
+{% set combobox_input_border_neutral = "combobox-border-neutral-custom" %}
+{% set combobox_option_meta = "combobox-option-meta-custom" %}
 {% set label_base = "label-custom" %}
 {% set accordion_wrapper = "accordion-wrapper-custom" %}
 {% set accordion_panel = "accordion-panel-custom" %}
@@ -128,6 +131,19 @@ class ThemeOverrideTests(unittest.TestCase):
             "'errorMessage': {'text': 'Required'}}) }}",
         )
         self.assertIn("select-border-error-custom", html)
+
+    def test_shadowed_theme_replaces_combobox_defaults(self):
+        html = render(
+            self.env,
+            '{% from "jinja_ui_kit/components/combobox/macro.html" import combobox %}'
+            "{{ combobox({'name': 'zone', 'items': "
+            "[{'value': 'a', 'text': 'A', 'meta': 'M'}]}) }}",
+        )
+        self.assertIn("combobox-input-custom", html)
+        self.assertIn("combobox-border-neutral-custom", html)
+        self.assertIn("combobox-option-meta-custom", html)
+        self.assertNotIn("text-neutral-500", html)
+        self.assertNotIn("focus:ring-primary-500", html)
 
     def test_shadowed_theme_replaces_label_defaults(self):
         html = render(

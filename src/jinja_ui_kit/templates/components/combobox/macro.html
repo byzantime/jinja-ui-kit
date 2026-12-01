@@ -1,0 +1,169 @@
+{#
+  Renders a searchable single-choice field: a text box showing the chosen
+  option, over a list of hidden native radios that typing narrows down. Use it
+  instead of a select when the list is too long to scroll. The checked radio
+  submits as `name=value`; the text box has no name and never submits.
+
+  Needs the kit's JS (`get_js_path()`, see README). Its listeners are
+  delegated from `document`, so a combobox swapped in by htmx just works.
+
+  @param {object} params - Configuration object for the combobox
+  @param {string} params.name - Name shared by every radio (required)
+  @param {string} [params.id] - Id of the text box (defaults to name). The list is
+      `{id}-panel`, options are `{id}-option-{n}`, the label is `{id}-label`.
+  @param {array} params.items - Options, see "Item structure" below
+  @param {string} [params.value] - Chosen value, matched against item.value
+  @param {string|object} [params.label] - Label text, or {text, html, classes, isPageHeading, attributes}
+  @param {object} [params.hint] - {text, html, classes, attributes}
+  @param {object} [params.errorMessage] - {text, html, classes, visuallyHiddenText, attributes}
+  @param {object} [params.formGroup] - {classes, attributes, beforeInput, afterInput} for the wrapper
+  @param {string} [params.placeholder='Search…'] - Text box placeholder while nothing is chosen or typed
+  @param {boolean} [params.disabled] - Disable the text box and every radio
+  @param {string} [params.describedBy] - Extra aria-describedby ids for the text box
+  @param {string} [params.classes] - Classes appended to the text box's default classes
+  @param {object} [params.attributes] - Additional HTML attributes for the text box
+
+  Item structure:
+  @param {string} item.value - Radio value (required)
+  @param {string} item.text - Option text (required)
+  @param {string} [item.meta] - Secondary text shown faint beside the text; searched too
+  @param {boolean} [item.selected] - Start chosen (`item.checked` is accepted too)
+  @param {boolean} [item.disabled] - Show the option but refuse to choose it
+
+  The first item that is `selected`/`checked` or whose value equals
+  `params.value` is chosen. The text box shows it as "text · meta" (or just
+  "text" when there is no meta), the label that typing searches.
+
+  Behaviour:
+  - Focus or typing opens the list; focus selects the text so typing replaces it.
+  - The open list is `position: fixed` under the text box (above it when
+    there is more room there), so a scrolling container such as a modal
+    body doesn't clip it; it follows the text box on scroll and resize.
+  - An option stays shown only when every typed word appears in its text or
+    meta, ignoring case; "No matches" shows when none are left.
+  - Up and Down move the highlight (aria-activedescendant on the text box).
+  - Enter or a click checks the option's radio, fires a bubbling `change` on
+    it, closes the list and shows the new choice.
+  - Escape, Tab or a click outside closes the list and restores the choice.
+    Escape does not also close an enclosing kit modal.
+  - The text box's own `change` is stopped, and it is ignored by the modal
+    dirty guard, so `hx-trigger="change"` or the guard only see a new choice.
+
+  Example:
+  {% from "jinja_ui_kit/components/combobox/macro.html" import combobox %}
+
+  {{ combobox({
+    'name': 'timezone',
+    'label': {'text': 'Time zone'},
+    'hint': {'text': 'Search by city or country'},
+    'value': 'Pacific/Auckland',
+    'items': [
+      {'value': 'Pacific/Auckland', 'text': '(UTC+13:00) Auckland', 'meta': 'New Zealand'},
+      {'value': 'Europe/Berlin', 'text': '(UTC+01:00) Berlin', 'meta': 'Germany'},
+      {'value': 'UTC', 'text': 'UTC'}
+    ]
+  }) }}
+#}
+{% macro combobox(params) %}
+{% from "jinja_ui_kit/macros/attributes.html" import attributes %}
+{% from "jinja_ui_kit/components/error-message/macro.html" import errorMessage %}
+{% from "jinja_ui_kit/components/hint/macro.html" import hint %}
+{% from "jinja_ui_kit/components/label/macro.html" import label %}
+{% import "jinja_ui_kit/theme.html" as theme %}
+
+{%- set id = params.id if params.id else params.name -%}
+{%- set items = params['items'] or [] -%}
+{%- set describedBy = params.describedBy if params.describedBy else "" -%}
+{%- set labelParams = params.label if params.label is mapping else {'text': params.label} -%}
+{%- set labelAttributes = {'id': id ~ '-label'} -%}
+{%- if labelParams.attributes is mapping %}{% set _ = labelAttributes.update(labelParams.attributes) %}{% endif -%}
+
+{%- set ns = namespace(chosen=none) -%}
+{%- set hasValue = params.value is defined and params.value is not none -%}
+{%- for item in items if item and ns.chosen is none -%}
+  {%- if item.selected or item.checked or (hasValue and item.selected is not false and item.value | string == params.value | string) -%}
+    {%- set ns.chosen = item -%}
+  {%- endif -%}
+{%- endfor -%}
+
+{%- macro optionLabel(item) -%}{{ item.text }}{% if item.meta %} · {{ item.meta }}{% endif %}{%- endmacro -%}
+
+{#- Only one border-colour utility at a time; see the select macro. -#}
+{%- set classNames = theme.combobox_input ~ " " ~ (theme.combobox_input_border_error if params.errorMessage else theme.combobox_input_border_neutral) -%}
+{%- if params.classes %}{% set classNames = classNames ~ " " ~ params.classes %}{% endif -%}
+
+<div class="form-group {%- if params.errorMessage %} form-group--error{% endif %} {%- if params.formGroup and params.formGroup.classes %} {{ params.formGroup.classes }}{% endif %}"
+  {{- attributes(params.formGroup.attributes if params.formGroup) }}>
+  {% if params.label %}
+  {{ label({
+    'html': labelParams.html,
+    'text': labelParams.text,
+    'classes': labelParams.classes,
+    'isPageHeading': labelParams.isPageHeading,
+    'attributes': labelAttributes,
+    'for': id
+  }) | trim | indent(2) }}
+  {% endif %}
+{% if params.hint %}
+  {% set hintId = id ~ '-hint' %}
+  {% set describedBy = describedBy ~ ' ' ~ hintId if describedBy else hintId %}
+  {{ hint({
+    'id': hintId,
+    'classes': params.hint.classes,
+    'attributes': params.hint.attributes,
+    'html': params.hint.html,
+    'text': params.hint.text
+  }) | trim | indent(2) }}
+{% endif %}
+{% if params.errorMessage %}
+  {% set errorId = id ~ '-error' %}
+  {% set describedBy = describedBy ~ ' ' ~ errorId if describedBy else errorId %}
+  {{ errorMessage({
+    'id': errorId,
+    'classes': params.errorMessage.classes,
+    'attributes': params.errorMessage.attributes,
+    'html': params.errorMessage.html,
+    'text': params.errorMessage.text,
+    'visuallyHiddenText': params.errorMessage.visuallyHiddenText
+  }) | trim | indent(2) }}
+{% endif %}
+{% if params.formGroup and params.formGroup.beforeInput %}
+  {{ params.formGroup.beforeInput.html | safe | trim | indent(2) if params.formGroup.beforeInput.html else params.formGroup.beforeInput.text }}
+{% endif %}
+  <div class="{{ theme.combobox_popover }}" data-jui-combobox>
+    <input type="text" id="{{ id }}" class="{{ classNames | trim }}"
+      role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id }}-panel"
+      autocomplete="off" spellcheck="false"
+      placeholder="{{ params.placeholder | default('Search…') }}"
+      value="{{ optionLabel(ns.chosen) if ns.chosen else '' }}"
+      {%- if describedBy %} aria-describedby="{{ describedBy }}"{% endif %}
+      {%- if params.disabled %} disabled{% endif %}
+      data-jui-combobox-input data-jui-dirty-ignore
+      {{- attributes(params.attributes) }}>
+    <svg class="{{ theme.combobox_chevron }}" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+    </svg>
+    <div class="{{ theme.combobox_panel }}" id="{{ id }}-panel" hidden data-jui-combobox-panel>
+      <ul role="listbox" {%- if params.label %} aria-labelledby="{{ labelAttributes.id }}"{% endif %}>
+        {% for item in items if item %}
+        {% set isChosen = item is sameas ns.chosen %}
+        <li id="{{ id }}-option-{{ loop.index }}" role="option" class="{{ theme.combobox_option }}"
+          aria-selected="{{ 'true' if isChosen else 'false' }}"
+          {%- if item.disabled %} aria-disabled="true"{% endif %}
+          data-jui-combobox-option data-jui-combobox-label="{{ optionLabel(item) }}">
+          <input type="radio" name="{{ params.name }}" value="{{ item.value }}" hidden
+            {%- if isChosen %} checked{% endif %}
+            {%- if item.disabled or params.disabled %} disabled{% endif %}>
+          <span class="{{ theme.combobox_option_text }}">{{ item.text }}</span>
+          {%- if item.meta %} <span class="{{ theme.combobox_option_meta }}">{{ item.meta }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="{{ theme.combobox_empty }}" data-jui-combobox-empty hidden>No matches</p>
+    </div>
+  </div>
+{% if params.formGroup and params.formGroup.afterInput %}
+  {{ params.formGroup.afterInput.html | safe | trim | indent(2) if params.formGroup.afterInput.html else params.formGroup.afterInput.text }}
+{% endif %}
+</div>
+{% endmacro %}

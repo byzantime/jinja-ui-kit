@@ -37,6 +37,16 @@
 {%- set select_base = "w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white" -%}
 {%- set select_border_neutral = "border-neutral-300 focus:border-transparent" -%}
 {%- set select_border_error = "border-danger-500 focus:ring-danger-500 focus:border-danger-500" -%}
+{%- set combobox_input = "w-full truncate rounded-md border bg-white py-2 pl-3 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500" -%}
+{%- set combobox_input_border_neutral = "border-neutral-300 focus:border-transparent" -%}
+{%- set combobox_input_border_error = "border-danger-500 focus:ring-danger-500 focus:border-danger-500" -%}
+{%- set combobox_popover = "group/combobox relative" -%}
+{%- set combobox_chevron = "pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-transform duration-200 group-data-[open]/combobox:rotate-180" -%}
+{%- set combobox_panel = "fixed z-30 max-h-72 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg" -%}
+{%- set combobox_option = "cursor-pointer px-3 py-2 text-sm text-neutral-900 aria-selected:font-medium data-[active]:bg-neutral-100 aria-disabled:cursor-not-allowed aria-disabled:text-neutral-400" -%}
+{%- set combobox_option_text = "mr-2 whitespace-nowrap" -%}
+{%- set combobox_option_meta = "text-xs font-normal text-neutral-500" -%}
+{%- set combobox_empty = "px-3 py-2 text-sm text-neutral-500" -%}
 {%- set label_base = "block text-sm font-medium text-neutral-700" -%}
 {%- set accordion_wrapper = "w-full space-y-1" -%}
 {%- set accordion_panel = "overflow-hidden border border-neutral-200 rounded-lg" -%}

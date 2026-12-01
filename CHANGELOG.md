@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- New **combobox** component (`components/combobox/macro.html`): a searchable single-choice picker for long lists. Options carry `text` and an optional `meta`; typing filters on both, and the closed text box shows the chosen "text · meta". It posts a normal form value through a hidden radio, needs the kit's JS, and works when swapped in by htmx and inside a modal. See "Combobox" in the README.
+- If you shadow `theme.html`, copy in the new `combobox_*` keys (`combobox_input`, `combobox_input_border_neutral`, `combobox_input_border_error`, `combobox_popover`, `combobox_chevron`, `combobox_panel`, `combobox_option`, `combobox_option_text`, `combobox_option_meta`, `combobox_empty`); a missing key renders as no classes.
+
 ## 0.4.0
 
 - Textareas no longer default to a monospace font; they inherit the body font like inputs. To keep monospace, add `font-mono` via `params.classes` or a shadowed `theme.html` in a Tailwind build; the pre-compiled `jinja-ui-kit.min.css` no longer includes `.font-mono`.

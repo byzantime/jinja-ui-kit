@@ -99,7 +99,7 @@ Or with a direct `<link>` tag:
 
 ### 3. Include JS
 
-The modal and button macros get their behaviour (closing modals, the dirty guard, `preventDoubleClick`) from a small vanilla JS file shipped with the kit. Its listeners are delegated from `document`, so markup swapped in by htmx needs no extra processing. Add it to every page that renders those macros, either in your asset bundle:
+The modal, button and combobox macros get their behaviour (closing modals, the dirty guard, `preventDoubleClick`, searching and choosing in a combobox) from a small vanilla JS file shipped with the kit. Its listeners are delegated from `document`, so markup swapped in by htmx needs no extra processing. Add it to every page that renders those macros, either in your asset bundle:
 
 ```python
 from jinja_ui_kit.assets import get_js_path
@@ -152,6 +152,7 @@ Import components in your Jinja2 templates:
 - **Input** - Text inputs with label, hint, and error support
 - **Textarea** - Multi-line text inputs
 - **Select** - Dropdown select inputs
+- **Combobox** - Searchable single-choice picker for long lists; posts a normal form value
 - **Checkboxes** - Multiple checkbox inputs with proper labeling and conditional reveal support
 - **Radios** - Radio button groups with proper labeling and conditional reveal support
 - **Date Input** - Three-part day/month/year date entry with fieldset, hint and error support
@@ -287,6 +288,31 @@ Import components in your Jinja2 templates:
   ]
 }) }}
 ```
+
+### Combobox
+
+A searchable single choice, for lists too long for a select (time zones, countries). Each option has `text` and an optional `meta` shown faint beside it; typing narrows the list to options whose text or meta contain every typed word. When the list is closed, the text box shows the chosen option as "text · meta".
+
+```jinja2
+{% from "jinja_ui_kit/components/combobox/macro.html" import combobox %}
+
+{{ combobox({
+  'name': 'timezone',
+  'label': {'text': 'Time zone'},
+  'hint': {'text': 'Search by city or country'},
+  'placeholder': 'e.g. Berlin',
+  'value': user.timezone,
+  'items': [
+    {'value': 'Pacific/Auckland', 'text': '(UTC+13:00) Auckland', 'meta': 'New Zealand'},
+    {'value': 'Europe/Berlin', 'text': '(UTC+01:00) Berlin', 'meta': 'Germany'},
+    {'value': 'UTC', 'text': 'UTC'},
+  ]
+}) }}
+```
+
+The choice is a hidden native radio, so the form posts `timezone=Europe/Berlin` with no extra JS; the text box has no `name` and never submits. Choose with `value` (matched against `item.value`) or `item.selected`; `item.disabled` shows an option that can't be picked. It takes the same `label`, `hint`, `errorMessage`, `formGroup`, `classes` and `attributes` params as select.
+
+It needs the kit's JS (see [Include JS](#3-include-js)). Choosing fires one bubbling `change` on the radio, so `hx-trigger="change"` on the form saves each new choice; typing does not trigger it. A combobox swapped in by htmx works without setup, and inside a kit modal Escape closes the list without closing the modal, and the dirty guard only counts a changed choice. The full parameter list is at the top of [`components/combobox/macro.html`](src/jinja_ui_kit/templates/components/combobox/macro.html).
 
 ## Development
 

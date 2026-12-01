@@ -1,5 +1,5 @@
 /*
- * jinja-ui-kit behaviour for the modal and button macros.
+ * jinja-ui-kit behaviour for the modal, button and combobox macros.
  *
  * Every listener is delegated from `document`, so markup swapped in later
  * (htmx, innerHTML, ...) needs no per-element processing. Safe to include
@@ -309,4 +309,268 @@
     },
     true,
   );
+
+  // ------------------------------------------------------------- Combobox
+
+  const COMBOBOX = "[data-jui-combobox]";
+  const COMBOBOX_INPUT = "[data-jui-combobox-input]";
+  const COMBOBOX_OPTION = "[data-jui-combobox-option]";
+
+  // The combobox whose text box is `el`, or null.
+  function comboboxOfInput(el) {
+    return el instanceof Element && el.matches(COMBOBOX_INPUT)
+      ? el.closest(COMBOBOX)
+      : null;
+  }
+
+  function comboInput(root) {
+    return root.querySelector(COMBOBOX_INPUT);
+  }
+
+  function comboPanel(root) {
+    return root.querySelector("[data-jui-combobox-panel]");
+  }
+
+  function comboOptions(root) {
+    return [...root.querySelectorAll(COMBOBOX_OPTION)];
+  }
+
+  function shownOptions(root) {
+    return comboOptions(root).filter((option) => !option.hidden);
+  }
+
+  function optionRadio(option) {
+    return option.querySelector("input[type=radio]");
+  }
+
+  function chosenOption(root) {
+    return comboOptions(root).find((option) => optionRadio(option).checked);
+  }
+
+  function activeOption(root) {
+    return root.querySelector(`${COMBOBOX_OPTION}[data-active]`);
+  }
+
+  function isExpanded(root) {
+    return !comboPanel(root).hidden;
+  }
+
+  function setActive(root, option) {
+    const previous = activeOption(root);
+    if (previous) delete previous.dataset.active;
+    const input = comboInput(root);
+    if (!option) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    option.dataset.active = "";
+    input.setAttribute("aria-activedescendant", option.id);
+    option.scrollIntoView({ block: "nearest" });
+  }
+
+  function setExpanded(root, expanded) {
+    comboInput(root).setAttribute("aria-expanded", String(expanded));
+    comboPanel(root).hidden = !expanded;
+    root.toggleAttribute("data-open", expanded);
+  }
+
+  // Gap in px between the text box and its list, and the viewport edge.
+  const PANEL_GAP = 4;
+
+  // The list is `position: fixed`, so a scrolling ancestor (a modal body)
+  // can't clip it. It sits under the text box, or above it when there is
+  // more room there, and shrinks to fit the viewport.
+  function placePanel(root) {
+    const panel = comboPanel(root);
+    const box = comboInput(root).getBoundingClientRect();
+    const below = globalThis.innerHeight - box.bottom - 2 * PANEL_GAP;
+    const above = box.top - 2 * PANEL_GAP;
+    panel.style.maxHeight = "";
+    const up = panel.offsetHeight > below && above > below;
+    const room = Math.max(up ? above : below, 0);
+    if (panel.offsetHeight > room) panel.style.maxHeight = `${room}px`;
+    panel.style.left = `${box.left}px`;
+    panel.style.width = `${box.width}px`;
+    panel.style.top = up
+      ? `${box.top - PANEL_GAP - panel.offsetHeight}px`
+      : `${box.bottom + PANEL_GAP}px`;
+  }
+
+  function placeOpenPanels() {
+    for (const root of document.querySelectorAll(`${COMBOBOX}[data-open]`)) {
+      placePanel(root);
+    }
+  }
+
+  // Shows only the options whose label holds every typed word.
+  function applyFilter(root, query) {
+    const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
+    for (const option of comboOptions(root)) {
+      const label = option.dataset.juiComboboxLabel.toLowerCase();
+      option.hidden = !words.every((word) => label.includes(word));
+    }
+    root.querySelector("[data-jui-combobox-empty]").hidden =
+      shownOptions(root).length > 0;
+  }
+
+  function openCombobox(root) {
+    if (isExpanded(root) || comboInput(root).disabled) return;
+    // Snapshot the radio group for an enclosing modal's dirty guard, so
+    // choosing A, then B, then A again reads as unchanged.
+    const options = comboOptions(root);
+    if (options.length > 0) recordBaseline(optionRadio(options[0]));
+    applyFilter(root, "");
+    setExpanded(root, true);
+    placePanel(root);
+    setActive(root, chosenOption(root) || shownOptions(root)[0]);
+  }
+
+  // Closes the list and puts the chosen option's label back in the text box.
+  function closeCombobox(root) {
+    setActive(root, null);
+    if (isExpanded(root)) setExpanded(root, false);
+    const chosen = chosenOption(root);
+    comboInput(root).value = chosen ? chosen.dataset.juiComboboxLabel : "";
+  }
+
+  function chooseOption(root, option) {
+    const radio = optionRadio(option);
+    if (!radio.checked && !radio.disabled) {
+      radio.checked = true;
+      for (const each of comboOptions(root)) {
+        each.setAttribute("aria-selected", String(each === option));
+      }
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    closeCombobox(root);
+  }
+
+  function moveActive(root, step) {
+    const shown = shownOptions(root);
+    if (shown.length === 0) return;
+    const at = shown.indexOf(activeOption(root));
+    const next =
+      at === -1 ? 0 : Math.min(Math.max(at + step, 0), shown.length - 1);
+    setActive(root, shown[next]);
+  }
+
+  function onComboboxArrow(root, e) {
+    e.preventDefault();
+    if (isExpanded(root)) moveActive(root, e.key === "ArrowDown" ? 1 : -1);
+    else openCombobox(root);
+  }
+
+  // Enter on an open list picks the highlighted option; it never submits
+  // the form.
+  function onComboboxEnter(root, e) {
+    if (!isExpanded(root)) return;
+    e.preventDefault();
+    const option = activeOption(root);
+    if (option) chooseOption(root, option);
+  }
+
+  function onComboboxKey(root, e) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      onComboboxArrow(root, e);
+    } else if (e.key === "Enter") {
+      onComboboxEnter(root, e);
+    } else if (e.key === "Escape" && isExpanded(root)) {
+      // Stopped here, so an enclosing kit modal stays open.
+      e.stopPropagation();
+      closeCombobox(root);
+    } else if (e.key === "Tab") {
+      closeCombobox(root);
+    }
+  }
+
+  document.addEventListener("focusin", (e) => {
+    const root = comboboxOfInput(e.target);
+    if (!root) return;
+    openCombobox(root);
+    e.target.select();
+  });
+
+  document.addEventListener("input", (e) => {
+    const root = comboboxOfInput(e.target);
+    if (!root) return;
+    openCombobox(root);
+    applyFilter(root, e.target.value);
+    placePanel(root);
+    setActive(root, shownOptions(root)[0]);
+  });
+
+  // The text box's own `change` (on blur after typing) is noise: only a
+  // new choice, on the radio, should reach the form.
+  document.addEventListener(
+    "change",
+    (e) => {
+      if (comboboxOfInput(e.target)) e.stopPropagation();
+    },
+    true,
+  );
+
+  // Capture phase, so Escape is stopped before the modal's listener sees it.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      const root = comboboxOfInput(e.target);
+      if (root) onComboboxKey(root, e);
+    },
+    true,
+  );
+
+  // Pressing an option must not blur the text box, which would close the list.
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (closestMatch(e.target, `${COMBOBOX} [data-jui-combobox-panel]`)) {
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+
+  // Capture phase: a kit modal stops bubbling clicks inside its content.
+  document.addEventListener(
+    "click",
+    (e) => {
+      const option = closestMatch(e.target, `${COMBOBOX} ${COMBOBOX_OPTION}`);
+      if (option) {
+        chooseOption(option.closest(COMBOBOX), option);
+        return;
+      }
+      const root = comboboxOfInput(e.target);
+      if (root) openCombobox(root);
+    },
+    true,
+  );
+
+  // Capture phase, for the same reason as `click`.
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      for (const root of document.querySelectorAll(`${COMBOBOX}[data-open]`)) {
+        if (!root.contains(e.target)) closeCombobox(root);
+      }
+    },
+    true,
+  );
+
+  // Capture phase, as `scroll` doesn't bubble: an open list follows its
+  // text box when the page or a scrolling ancestor moves.
+  document.addEventListener(
+    "scroll",
+    (e) => {
+      if (!closestMatch(e.target, "[data-jui-combobox-panel]")) {
+        placeOpenPanels();
+      }
+    },
+    true,
+  );
+  globalThis.addEventListener("resize", placeOpenPanels);
+
+  document.addEventListener("focusout", (e) => {
+    const root = comboboxOfInput(e.target);
+    if (root && isExpanded(root)) closeCombobox(root);
+  });
 })();
