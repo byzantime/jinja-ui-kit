@@ -99,7 +99,7 @@ Or with a direct `<link>` tag:
 
 ### 3. Include JS
 
-The modal, button and combobox macros get their behaviour (closing modals, the dirty guard, `preventDoubleClick`, searching and choosing in a combobox) from a small vanilla JS file shipped with the kit. Its listeners are delegated from `document`, so markup swapped in by htmx needs no extra processing. Add it to every page that renders those macros, either in your asset bundle:
+The modal, button, combobox and multiselect macros get their behaviour (closing modals, the dirty guard, `preventDoubleClick`, searching and choosing in a combobox, the multiselect's list) from a small vanilla JS file shipped with the kit. Its listeners are delegated from `document`, so markup swapped in by htmx needs no extra processing. Add it to every page that renders those macros, either in your asset bundle:
 
 ```python
 from jinja_ui_kit.assets import get_js_path
@@ -154,6 +154,7 @@ Import components in your Jinja2 templates:
 - **Select** - Dropdown select inputs
 - **Combobox** - Searchable single-choice picker for long lists; posts a normal form value
 - **Checkboxes** - Multiple checkbox inputs with proper labeling and conditional reveal support
+- **Multiselect** - Searchable multi-select: chosen items as chips, a type-to-filter field and grouped checkboxes (needs the kit JS)
 - **Radios** - Radio button groups with proper labeling and conditional reveal support
 - **Date Input** - Three-part day/month/year date entry with fieldset, hint and error support
 - **File Upload** - File input with drag-and-drop styling
@@ -313,6 +314,41 @@ A searchable single choice, for lists too long for a select (time zones, countri
 The choice is a hidden native radio, so the form posts `timezone=Europe/Berlin` with no extra JS; the text box has no `name` and never submits. Choose with `value` (matched against `item.value`) or `item.selected`; `item.disabled` shows an option that can't be picked. It takes the same `label`, `hint`, `errorMessage`, `formGroup`, `classes` and `attributes` params as select.
 
 It needs the kit's JS (see [Include JS](#3-include-js)). Choosing fires one bubbling `change` on the radio, so `hx-trigger="change"` on the form saves each new choice; typing does not trigger it. A combobox swapped in by htmx works without setup, and inside a kit modal Escape closes the list without closing the modal, and the dirty guard only counts a changed choice. The full parameter list is at the top of [`components/combobox/macro.html`](src/jinja_ui_kit/templates/components/combobox/macro.html).
+
+### Multiselect
+
+A field showing the chosen items as removable chips. Clicking it opens a list of checkboxes, optionally in labelled groups. With `filter`, the field holds a search box: typing filters the list (matching each item's `text` and `meta`), Enter ticks the only remaining match, Backspace in the empty box removes the last chip, and Escape clears the search and closes the list. Arrow keys move through the shown options. The list closes when you click or tab away, including inside a modal, and Escape that only closes the list does not close an enclosing modal.
+
+It needs the kit's JS ([3. Include JS](#3-include-js)). Every option is a plain checkbox named `name`, so the form posts the ticked values (`project=1&project=2`) with no JS glue.
+
+```jinja2
+{% from "jinja_ui_kit/components/multiselect/macro.html" import multiselect %}
+
+{{ multiselect({
+  'name': 'project',
+  'label': 'Projects',
+  'hint': 'Choose every project this task touches',
+  'filter': 'Search projects',
+  'placeholder': 'Add project…',
+  'selectAll': true,
+  'groups': [
+    {'label': 'Byzantime', 'items': [
+      {'value': 1, 'text': 'Secretariat', 'meta': 'SEC', 'checked': true},
+      {'value': 2, 'text': 'Docs site', 'meta': 'DOC'},
+    ]},
+    {'label': 'Neo Geo Ltd', 'items': [
+      {'value': 3, 'text': 'Neo Geo', 'meta': 'NEO', 'hint': 'Main site'},
+    ]},
+  ]
+}) }}
+```
+
+- `filter`: a string shows the search box and is its accessible name; `true` names it "Search". Without it the field is a button that toggles the list (Enter/Space, ArrowDown to the first option).
+- `items` instead of `groups` gives one unlabelled group.
+- `selectAll` adds a "Select all" button to each group, which ticks the group's options the current search shows.
+- Each checkbox's ID is `{id}-{value}` (`id` defaults to `name`).
+- Typing in the search box never marks a modal with `enableDirtyGuard` dirty; ticking options does.
+- Chip and chevron icons use Font Awesome (`fa-xmark`, `fa-chevron-down`), like the modal's close button.
 
 ## Development
 

@@ -20,9 +20,9 @@ def get_js_path() -> str:
     """Get the path to the jinja-ui-kit JS file.
 
     Returns:
-        str: Absolute path to the jinja-ui-kit.js file (modal, button and
-        combobox behaviour; include it on every page that renders those
-        macros)
+        str: Absolute path to the jinja-ui-kit.js file (modal, button,
+        combobox and multiselect behaviour; include it on every page that
+        renders those macros)
     """
     js_file = files("jinja_ui_kit") / "dist" / "jinja-ui-kit.js"
     return str(js_file)
