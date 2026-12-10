@@ -617,6 +617,17 @@
     return "juiMultiselectDisabled" in root.dataset;
   }
 
+  function closesOnSelect(root) {
+    return "juiMultiselectCloseOnSelect" in root.dataset;
+  }
+
+  // After a pick with `closeOnSelect`: clear the search and close the list,
+  // leaving focus in the field so typing or ArrowDown reopens it.
+  function closeAfterPick(root) {
+    resetSearch(root);
+    closeList(root, true);
+  }
+
   function isListOpen(root) {
     return "open" in popoverOf(root).dataset;
   }
@@ -836,7 +847,9 @@
     const root = multiselectOf(e.target);
     if (!root || !e.target.matches(OPTION_BOX)) return;
     renderChips(root);
-    if (e.target.checked && searchOf(root)) {
+    if (e.target.checked && closesOnSelect(root)) {
+      closeAfterPick(root);
+    } else if (e.target.checked && searchOf(root)) {
       resetSearch(root);
       openList(root);
       focusEntry(root);
@@ -909,6 +922,8 @@
         focusEntry(root);
       } else if (all) {
         selectAll(all);
+        // Also when nothing was left to tick, so no `change` fired.
+        if (closesOnSelect(root)) closeAfterPick(root);
       } else if (
         e.target.closest("[data-jui-multiselect-field]") &&
         !isMultiselectDisabled(root)

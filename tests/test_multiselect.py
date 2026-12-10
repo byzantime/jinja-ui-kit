@@ -118,6 +118,14 @@ def test_disabled_disables_every_control():
     assert "disabled" in tag(html, r'data-jui-multiselect-remove="pick-a"')
 
 
+def test_close_on_select_is_marked_on_the_root():
+    on = render(closeOnSelect=True)
+    off = render()
+
+    assert "data-jui-multiselect-close-on-select" in tag(on, r"data-jui-multiselect ")
+    assert "data-jui-multiselect-close-on-select" not in off
+
+
 def test_select_all_names_its_group():
     html = render(selectAll=True, groups=[{"label": "Team", "items": ITEMS}])
 

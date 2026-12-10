@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- New multiselect option `closeOnSelect`: the list closes after each tick or "Select all", the search clears and focus stays in the field, so typing or ArrowDown reopens it for the next pick. Multi-selection is kept. It is off by default, and the multiselect behaves as before when it isn't set. Update `jinja-ui-kit.js` along with the templates.
+
 ## 0.5.0
 
 - New **combobox** component (`components/combobox/macro.html`): a searchable single-choice picker for long lists. Options carry `text` and an optional `meta`; typing filters on both, and the closed text box shows the chosen "text · meta". It posts a normal form value through a hidden radio, needs the kit's JS, and works when swapped in by htmx and inside a modal. See "Combobox" in the README.
