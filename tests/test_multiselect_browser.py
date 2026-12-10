@@ -359,3 +359,107 @@ def test_a_box_ticked_by_enter_then_reticked_by_hand_stays_dirty(open_page):
     close_modal(page)
 
     assert page.dialogs == ["Discard unsaved changes?"]
+
+
+def test_close_on_select_closes_the_list_after_a_tick_and_typing_reopens(open_page):
+    page = open_page(closeOnSelect=True)
+    search(page).fill("docs")
+
+    page.get_by_text("Docs site").click()
+
+    expect(box(page, 3)).to_be_checked()
+    expect(chips(page)).to_have_text(
+        [re.compile("Secretariat"), re.compile("Bevrage"), re.compile("Docs site")]
+    )
+    expect(search(page)).to_have_value("")
+    expect(search(page)).to_be_focused()
+    expect(panel(page)).to_be_hidden()
+    expect(search(page)).to_have_attribute("aria-expanded", "false")
+    assert modal_open(page)
+    page.keyboard.type("neo")
+    expect(panel(page)).to_be_visible()
+    expect(box(page, 4)).to_be_visible()
+
+
+def test_close_on_select_closes_the_list_after_a_space_tick(open_page):
+    page = open_page(closeOnSelect=True)
+    search(page).focus()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    expect(box(page, 3)).to_be_focused()
+
+    page.keyboard.press(" ")
+
+    expect(box(page, 3)).to_be_checked()
+    expect(panel(page)).to_be_hidden()
+    expect(search(page)).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(panel(page)).to_be_visible()
+    expect(box(page, 1)).to_be_focused()
+
+
+def test_close_on_select_closes_the_list_when_enter_ticks_the_only_match(
+    open_page,
+):
+    page = open_page(closeOnSelect=True)
+    search(page).fill("infra")
+
+    page.keyboard.press("Enter")
+
+    expect(box(page, 5)).to_be_checked()
+    expect(panel(page)).to_be_hidden()
+    expect(search(page)).to_have_value("")
+    expect(search(page)).to_be_focused()
+    assert page.evaluate("window.submits") == 0
+
+
+def test_close_on_select_closes_the_list_after_select_all(open_page):
+    page = open_page(closeOnSelect=True)
+    search(page).click()
+
+    page.get_by_role("button", name="Select all in Neo Geo Ltd").click()
+
+    expect(box(page, 4)).to_be_checked()
+    expect(box(page, 5)).to_be_checked()
+    expect(panel(page)).to_be_hidden()
+    expect(search(page)).to_be_focused()
+    assert modal_open(page)
+
+
+def test_close_on_select_closes_the_list_after_select_all_ticks_nothing(open_page):
+    page = open_page(closeOnSelect=True)
+    search(page).click()
+
+    page.get_by_role("button", name="Select all in Byzantime").click()
+    search(page).click()
+    expect(panel(page)).to_be_visible()
+
+    page.get_by_role("button", name="Select all in Byzantime").click()
+
+    expect(panel(page)).to_be_hidden()
+    assert changes(page) == ["3"]
+
+
+def test_close_on_select_without_filter_focuses_the_field(open_page):
+    page = open_page(closeOnSelect=True, filter=None)
+    field = page.get_by_role("button", name="Projects")
+    field.click()
+
+    box(page, 4).check()
+
+    expect(panel(page)).to_be_hidden()
+    expect(field).to_be_focused()
+    expect(field).to_have_attribute("aria-expanded", "false")
+    page.keyboard.press("ArrowDown")
+    expect(panel(page)).to_be_visible()
+
+
+def test_close_on_select_leaves_the_list_closed_after_removing_a_chip(open_page):
+    page = open_page(closeOnSelect=True)
+
+    page.get_by_role("button", name="Remove Bevrage").click()
+
+    expect(box(page, 2)).not_to_be_checked()
+    expect(panel(page)).to_be_hidden()
+    expect(search(page)).to_be_focused()

@@ -18,6 +18,8 @@
     field; a string is its accessible name, `true` names it "Search"
   @param {string} [params.placeholder] - Placeholder text (default "Choose…")
   @param {boolean} [params.selectAll] - Add a "Select all" button to each group
+  @param {boolean} [params.closeOnSelect] - Close the list after each tick or
+    "Select all", keeping focus in the field (multi-selection is kept)
   @param {boolean} [params.disabled] - Disable the whole field
   @param {string} [params.classes] - Additional CSS classes for the wrapper
   @param {object} [params.attributes] - Additional HTML attributes for the wrapper
@@ -77,6 +79,7 @@
 <div class="{{ theme.multiselect_wrapper }}{% if params.classes %} {{ params.classes }}{% endif %}"
   data-jui-multiselect
   {%- if params.disabled %} data-jui-multiselect-disabled{% endif %}
+  {%- if params.closeOnSelect %} data-jui-multiselect-close-on-select{% endif %}
   {{- attributes(params.attributes) }}>
   {% if params.label %}
   {{ label({

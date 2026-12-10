@@ -346,6 +346,7 @@ It needs the kit's JS ([3. Include JS](#3-include-js)). Every option is a plain 
 - `filter`: a string shows the search box and is its accessible name; `true` names it "Search". Without it the field is a button that toggles the list (Enter/Space, ArrowDown to the first option).
 - `items` instead of `groups` gives one unlabelled group.
 - `selectAll` adds a "Select all" button to each group, which ticks the group's options the current search shows.
+- `closeOnSelect` closes the list after each tick (by click, Space or Enter) or "Select all", clears the search and keeps focus in the field, so the rest of the form stays visible. Typing or ArrowDown reopens the list for the next pick; it is still a multi-select. Off by default.
 - Each checkbox's ID is `{id}-{value}` (`id` defaults to `name`).
 - Typing in the search box never marks a modal with `enableDirtyGuard` dirty; ticking options does.
 - Chip and chevron icons use Font Awesome (`fa-xmark`, `fa-chevron-down`), like the modal's close button.
